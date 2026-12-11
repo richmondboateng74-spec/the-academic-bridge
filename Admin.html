@@ -1,0 +1,715 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Dashboard | The Physics Tutor</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f2f5f9;
+  color: #17243a;
+}
+
+header {
+  background: #14243d;
+  color: white;
+  padding: 22px;
+  text-align: center;
+}
+
+main {
+  max-width: 850px;
+  margin: 25px auto;
+  padding: 15px;
+}
+
+.panel {
+  background: white;
+  padding: 22px;
+  border-radius: 12px;
+  margin-bottom: 22px;
+  box-shadow: 0 3px 12px rgba(0,0,0,.06);
+}
+
+input, select, textarea, button {
+  width: 100%;
+  padding: 13px;
+  margin: 8px 0;
+  border-radius: 6px;
+  font-size: 15px;
+}
+
+input, select, textarea {
+  border: 1px solid #ccd3dd;
+  background: white;
+}
+
+textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+
+button {
+  border: none;
+  background: #1769aa;
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.logout { background: #9b3030; }
+
+#dashboard { display: none; }
+
+#message, #materialMessage, #videoMessage {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  color: #657084;
+  font-size: 13px;
+}
+
+h2 { color: #14243d; }
+
+.level-options {
+  border: 1px solid #ccd3dd;
+  border-radius: 7px;
+  padding: 12px;
+  margin: 8px 0 16px;
+}
+
+.level-options label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.level-options input {
+  width: auto;
+  margin: 0;
+}
+
+#priceContainer[hidden] {
+  display: none;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>The Physics Tutor</h1>
+  <p>Administrator Portal</p>
+</header>
+
+<main>
+
+<section class="panel" id="login">
+  <h2>Administrator Login</h2>
+
+  <form id="loginForm">
+    <input type="email" id="email"
+      placeholder="Administrator email" required>
+    <input type="password" id="password"
+      placeholder="Password" required>
+    <button type="submit">Sign In</button>
+  </form>
+
+  <p id="message" role="status"></p>
+</section>
+
+<section id="dashboard">
+
+  <div class="panel">
+    <h2>Welcome, Administrator!</h2>
+    <p>Manage your lessons and learning materials here.</p>
+    <button class="logout" id="logoutButton">Sign Out</button>
+  </div>
+
+  <div class="panel">
+    <h2>Upload Learning Materials</h2>
+
+    <form id="materialForm">
+
+      <label>Material title</label>
+      <input id="materialTitle"
+        placeholder="e.g. Introduction to Mechanics" required>
+
+      <label>Description</label>
+      <textarea id="materialDescription"
+        placeholder="Describe this learning material"></textarea>
+
+      <label>Subject</label>
+      <select id="materialSubject" required>
+        <option value="">Loading subjects...</option>
+      </select>
+
+      <label>Academic levels</label>
+      <div class="level-options" id="materialLevels">
+        Loading academic levels...
+      </div>
+      <p class="note">Select every level covered by this material.</p>
+
+      <label>Material file</label>
+      <input type="file" id="materialFile"
+        accept=".pdf,.doc,.docx,.ppt,.pptx" required>
+
+      <p class="note">
+        Supported formats: PDF, Word and PowerPoint.
+      </p>
+
+      <label>Material type</label>
+      <select id="materialType" required>
+        <option value="free">Free material</option>
+        <option value="paid">Paid material</option>
+      </select>
+
+      <div id="priceContainer" hidden>
+        <label>Price (GH₵)</label>
+        <input type="number" id="materialPrice"
+          min="0.01" step="0.01"
+          placeholder="Enter price">
+      </div>
+
+      <label>
+        <input type="checkbox" id="publishMaterial"
+          checked style="width:auto">
+        Publish immediately
+      </label>
+
+      <button type="submit" id="uploadButton">
+        Upload Material
+      </button>
+
+      <p id="materialMessage" role="status"></p>
+
+    </form>
+  </div>
+
+  <div class="panel">
+    <h2>Add Video Lesson</h2>
+
+    <form id="videoForm">
+
+      <label>Lesson title</label>
+      <input id="videoTitle"
+        placeholder="e.g. Newton's Laws of Motion" required>
+
+      <label>Description</label>
+      <textarea id="videoDescription"
+        placeholder="Describe this lesson"></textarea>
+
+      <label>Subject</label>
+      <select id="videoSubject" required>
+        <option value="">Loading subjects...</option>
+      </select>
+
+      <label>Academic levels</label>
+      <div class="level-options" id="videoLevels">
+        Loading academic levels...
+      </div>
+      <p class="note">Select every level covered by this video.</p>
+
+      <label>Video URL</label>
+      <input type="url" id="videoURL"
+        placeholder="Paste your video link" required>
+
+      <label>
+        <input type="checkbox" id="publishVideo"
+          checked style="width:auto">
+        Publish immediately
+      </label>
+
+      <button type="submit" id="videoButton">
+        Save Video Lesson
+      </button>
+
+      <p id="videoMessage" role="status"></p>
+
+    </form>
+  </div>
+
+</section>
+</main>
+
+<script>
+const SUPABASE_URL =
+  "https://hgseijuwydwomugkewce.supabase.co";
+
+const SUPABASE_PUBLISHABLE_KEY =
+  "sb_publishable_MwjtisuKoS4_a2QQOmF-dQ_oRcNzePt";
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_PUBLISHABLE_KEY
+);
+
+const loginSection = document.getElementById("login");
+const dashboard = document.getElementById("dashboard");
+const message = document.getElementById("message");
+
+let academicLevels = [];
+
+async function checkAdmin() {
+  const { data: { user }, error: userError } =
+    await supabaseClient.auth.getUser();
+
+  if (userError || !user) {
+    loginSection.style.display = "block";
+    dashboard.style.display = "none";
+    return;
+  }
+
+  const { data, error } =
+    await supabaseClient.rpc("is_admin");
+
+  if (error || data !== true) {
+    await supabaseClient.auth.signOut();
+    loginSection.style.display = "block";
+    dashboard.style.display = "none";
+    message.textContent =
+      "Access denied. This account is not an administrator.";
+    return;
+  }
+
+  loginSection.style.display = "none";
+  dashboard.style.display = "block";
+
+  await loadSubjects();
+  await loadAcademicLevels();
+}
+
+// LOAD SUBJECTS
+
+async function loadSubjects() {
+  const { data, error } = await supabaseClient
+    .from("subjects")
+    .select("id,name")
+    .order("name");
+
+  const selectors = [
+    document.getElementById("materialSubject"),
+    document.getElementById("videoSubject")
+  ];
+
+  if (error) {
+    selectors.forEach(select => {
+      select.innerHTML =
+        '<option value="">Could not load subjects</option>';
+    });
+    return;
+  }
+
+  selectors.forEach(select => {
+    select.innerHTML =
+      '<option value="">Select subject</option>';
+
+    data.forEach(subject => {
+      const option = document.createElement("option");
+      option.value = subject.id;
+      option.textContent = subject.name;
+      select.appendChild(option);
+    });
+  });
+}
+
+// LOAD ACADEMIC LEVELS
+
+async function loadAcademicLevels() {
+  const { data, error } = await supabaseClient
+    .from("academic_levels")
+    .select("id,name")
+    .order("id");
+
+  const containers = [
+    document.getElementById("materialLevels"),
+    document.getElementById("videoLevels")
+  ];
+
+  if (error) {
+    containers.forEach(container => {
+      container.textContent =
+        "Could not load academic levels: " + error.message;
+    });
+    return;
+  }
+
+  const allowed = ["JHS", "SHS", "University"];
+
+  academicLevels = data.filter(level =>
+    allowed.includes(level.name)
+  );
+
+  containers.forEach((container, index) => {
+    const prefix = index === 0 ? "material" : "video";
+    container.innerHTML = "";
+
+    academicLevels.forEach(level => {
+      const label = document.createElement("label");
+      const checkbox = document.createElement("input");
+
+      checkbox.type = "checkbox";
+      checkbox.className = prefix + "-level";
+      checkbox.value = level.id;
+
+      label.appendChild(checkbox);
+      label.appendChild(
+        document.createTextNode(level.name)
+      );
+
+      container.appendChild(label);
+    });
+
+    if (academicLevels.length === 0) {
+      container.textContent =
+        "No academic levels found.";
+    }
+  });
+}
+
+function getSelectedLevels(className) {
+  return Array.from(
+    document.querySelectorAll("." + className + ":checked")
+  ).map(input => ({
+    academic_level_id: Number(input.value)
+  }));
+}
+
+function firstSelectedLevelName(selected) {
+  const found = academicLevels.find(level =>
+    Number(level.id) === selected[0].academic_level_id
+  );
+
+  return found ? found.name : null;
+}
+
+// FREE / PAID PRICE FIELD
+
+const materialType =
+  document.getElementById("materialType");
+
+const priceContainer =
+  document.getElementById("priceContainer");
+
+const materialPrice =
+  document.getElementById("materialPrice");
+
+function updatePriceField() {
+  const isPaid = materialType.value === "paid";
+
+  priceContainer.hidden = !isPaid;
+  materialPrice.required = isPaid;
+
+  if (!isPaid) {
+    materialPrice.value = "";
+  }
+}
+
+materialType.addEventListener("change", updatePriceField);
+updatePriceField();
+
+// ADMIN LOGIN
+
+document.getElementById("loginForm")
+.addEventListener("submit", async function(event) {
+  event.preventDefault();
+
+  message.textContent = "Signing in...";
+
+  const email = document.getElementById("email").value;
+  const password = document.getElementById("password").value;
+
+  const { error } = await supabaseClient.auth
+    .signInWithPassword({ email, password });
+
+  if (error) {
+    message.textContent = error.message;
+    return;
+  }
+
+  await checkAdmin();
+});
+
+// UPLOAD LEARNING MATERIAL
+
+document.getElementById("materialForm")
+.addEventListener("submit", async function(event) {
+  event.preventDefault();
+
+  const button = document.getElementById("uploadButton");
+  const status = document.getElementById("materialMessage");
+
+  button.disabled = true;
+  status.textContent = "Uploading material...";
+
+  let uploadedPath = null;
+  let selectedBucket = null;
+  let createdMaterialId = null;
+
+  try {
+    const title =
+      document.getElementById("materialTitle").value.trim();
+
+    const description =
+      document.getElementById("materialDescription").value.trim();
+
+    const subjectId =
+      document.getElementById("materialSubject").value;
+
+    const selectedLevels =
+      getSelectedLevels("material-level");
+
+    const file =
+      document.getElementById("materialFile").files[0];
+
+    const type =
+      document.getElementById("materialType").value;
+
+    const price = type === "paid"
+      ? Number(materialPrice.value)
+      : 0;
+
+    const isPublished =
+      document.getElementById("publishMaterial").checked;
+
+    if (!file || !subjectId || !title ||
+        selectedLevels.length === 0) {
+      throw new Error(
+        "Complete all required fields and select at least one academic level."
+      );
+    }
+
+    if (type === "paid" &&
+        (!Number.isFinite(price) || price <= 0)) {
+      throw new Error(
+        "Enter a price greater than zero for paid materials."
+      );
+    }
+
+    const allowedExtensions = [
+      "pdf", "doc", "docx", "ppt", "pptx"
+    ];
+
+    const extension =
+      file.name.split(".").pop().toLowerCase();
+
+    if (!allowedExtensions.includes(extension)) {
+      throw new Error("This file format is not supported.");
+    }
+
+    const { data: { user } } =
+      await supabaseClient.auth.getUser();
+
+    if (!user) {
+      throw new Error("Please sign in again.");
+    }
+
+    selectedBucket =
+      type === "free" ? "free-materials" : "paid-materials";
+
+    const safeName =
+      file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+
+    uploadedPath =
+      user.id + "/" + Date.now() + "-" + safeName;
+
+    const { error: uploadError } =
+      await supabaseClient.storage
+        .from(selectedBucket)
+        .upload(uploadedPath, file);
+
+    if (uploadError) throw uploadError;
+
+    // Save the material record.
+    const { data: material, error: insertError } =
+      await supabaseClient
+        .from("learning_materials")
+        .insert({
+          title: title,
+          description: description,
+          file_path: uploadedPath,
+          storage_bucket: selectedBucket,
+          subject_id: subjectId,
+          academic_level: firstSelectedLevelName(selectedLevels),
+          price_ghs: price,
+          is_published: isPublished
+        })
+        .select("id")
+        .single();
+
+    if (insertError) throw insertError;
+
+    createdMaterialId = material.id;
+
+    // Save all selected academic levels.
+    const levelRows = selectedLevels.map(level => ({
+      learning_material_id: material.id,
+      academic_level_id: level.academic_level_id
+    }));
+
+    const { error: levelError } = await supabaseClient
+      .from("learning_material_levels")
+      .insert(levelRows);
+
+    if (levelError) throw levelError;
+
+    status.textContent =
+      "Success! Your learning material has been uploaded and saved.";
+
+    document.getElementById("materialForm").reset();
+    updatePriceField();
+
+  } catch (error) {
+
+    // Remove incomplete database record if necessary.
+    if (createdMaterialId !== null) {
+      await supabaseClient
+        .from("learning_materials")
+        .delete()
+        .eq("id", createdMaterialId);
+    }
+
+    if (uploadedPath && selectedBucket) {
+      await supabaseClient.storage
+        .from(selectedBucket)
+        .remove([uploadedPath]);
+    }
+
+    status.textContent =
+      "Upload failed: " + error.message;
+
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// ADD VIDEO LESSON
+
+document.getElementById("videoForm")
+.addEventListener("submit", async function(event) {
+  event.preventDefault();
+
+  const button = document.getElementById("videoButton");
+  const status = document.getElementById("videoMessage");
+
+  button.disabled = true;
+  status.textContent = "Saving video lesson...";
+
+  let createdVideoId = null;
+
+  try {
+    const title =
+      document.getElementById("videoTitle").value.trim();
+
+    const description =
+      document.getElementById("videoDescription").value.trim();
+
+    const subjectId =
+      document.getElementById("videoSubject").value;
+
+    const selectedLevels =
+      getSelectedLevels("video-level");
+
+    const videoURL =
+      document.getElementById("videoURL").value.trim();
+
+    const isPublished =
+      document.getElementById("publishVideo").checked;
+
+    if (!title || !subjectId || !videoURL ||
+        selectedLevels.length === 0) {
+      throw new Error(
+        "Complete all required fields and select at least one academic level."
+      );
+    }
+
+    const parsedURL = new URL(videoURL);
+
+    if (!["https:", "http:"].includes(parsedURL.protocol)) {
+      throw new Error("Please enter a valid video link.");
+    }
+
+    // Save the video record.
+    const { data: video, error: insertError } =
+      await supabaseClient
+        .from("video_lessons")
+        .insert({
+          title: title,
+          description: description,
+          video_url: videoURL,
+          subject_id: subjectId,
+          academic_level: firstSelectedLevelName(selectedLevels),
+          is_published: isPublished
+        })
+        .select("id")
+        .single();
+
+    if (insertError) throw insertError;
+
+    createdVideoId = video.id;
+
+    // Save all selected academic levels.
+    const levelRows = selectedLevels.map(level => ({
+      video_lesson_id: video.id,
+      academic_level_id: level.academic_level_id
+    }));
+
+    const { error: levelError } = await supabaseClient
+      .from("video_lesson_levels")
+      .insert(levelRows);
+
+    if (levelError) throw levelError;
+
+    status.textContent =
+      "Success! Your video lesson has been saved.";
+
+    document.getElementById("videoForm").reset();
+
+  } catch (error) {
+
+    if (createdVideoId !== null) {
+      await supabaseClient
+        .from("video_lessons")
+        .delete()
+        .eq("id", createdVideoId);
+    }
+
+    status.textContent =
+      "Could not save video: " + error.message;
+
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// SIGN OUT
+
+document.getElementById("logoutButton")
+.addEventListener("click", async function() {
+  await supabaseClient.auth.signOut();
+
+  dashboard.style.display = "none";
+  loginSection.style.display = "block";
+  message.textContent = "You have signed out.";
+});
+
+checkAdmin();
+</script>
+
+</body>
+</html>
