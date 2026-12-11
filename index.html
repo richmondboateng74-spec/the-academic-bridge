@@ -286,7 +286,25 @@
     <p>THE PHYSICS TUTOR</p>
     <p>Understand Physics. Master the Concepts.</p>
     <p>© 2026 The Physics Tutor. All rights reserved.</p>
-  </footer>
+  </
+<!-- SUPABASE CONNECTION -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const SUPABASE_URL = "https://hgseijuwydwomugkewce.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_MwjtisuKoS4_a2QQOmF-dQ_oRcNzePt";
+
+  const { createClient } = window.supabase;
+
+  const supabaseClient = createClient(
+    SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY
+  );
+
+  window.physicsTutorSupabase = supabaseClient;
+
+  console.log("The Physics Tutor connected to Supabase.");
+</script>
+
 
 </body>
 </html>
